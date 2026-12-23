@@ -166,3 +166,13 @@ test('missing settings fail closed', async () => {
   process.env.PROGRAM_CODE = '';
   try { assert.equal((await get('/')).status, 500); } finally { process.env.PROGRAM_CODE = keep; }
 });
+
+test('the review video plays inside the program only: opening or saving its link is refused', async () => {
+  const ask = (path, dest) => mw(new Request('https://english-gr8-final.vercel.app' + path, { headers: { cookie: cookieFor(USERS.paid), ...(dest ? { 'sec-fetch-dest': dest } : {}) } }));
+  for (const f of ['/assets/videos/wrinkle-review.mp4', '/assets/videos/wrinkle-review%2Emp4', '/assets%2Fvideos/wrinkle-review.mp4', '/assets/videos/wrinkle-review.jpg', '/assets/comic/01.webp']) {
+    for (const d of ['document', 'empty', 'iframe']) assert.equal((await ask(f, d)).status, 403, `${f} ${d}`);
+    for (const d of ['video', 'image', '']) assert.equal((await ask(f, d)).headers.get('x-middleware-next'), '1', `${f} ${d}`);
+  }
+  assert.equal((await ask('/', 'document')).headers.get('x-middleware-next'), '1');
+  assert.equal((await get('/assets/videos/wrinkle-review.mp4')).headers.get('location'), 'https://english-gr8-final.vercel.app/login');
+});
